@@ -66,13 +66,13 @@ export default function AuthPage() {
     <>
         <div className="flex flex-col mx-auto h-dvh">
           <form onSubmit={handleLogin} className="m-auto flex flex-col">
-            <Image
-              src="/zcs.png"
-              alt="ZCS Logo"
-              width={56}
-              height={56}
-              className="mx-auto w-65 h-50"
-            />
+           <Image
+    src="/zcs.png"
+    alt="Zambia Correctional Service Crest"
+    width={56}
+    height={56}
+    className="w-full h-full object-contain"
+  />
 
             <h1 className="flex justify-center font-bold my-2">LOGIN</h1>
 
