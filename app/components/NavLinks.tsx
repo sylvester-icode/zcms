@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname , useRouter } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
+
 
 type NavItem = {
   href: string;
@@ -25,7 +26,7 @@ const NAV_ITEMS: NavItem[] = [
   },
 
   // Inmate Custody & Operations
-  { href: "/inmates", label: "Inmates", roles: ["reception", "do", "admin"] },
+  { href: "/inmates", label: "Inmates", roles: ["reception", "admin"] },
   { href: "/admit", label: "Admit", roles: ["reception", "admin"] },
   { href: "/cells", label: "Cells", roles: ["reception", "do", "admin"] },
   { href: "/gangs", label: "Gangs", roles: ["reception", "do", "admin"] },
@@ -69,18 +70,24 @@ const NAV_ITEMS: NavItem[] = [
   {
     href: "/leaves",
     label: "Leaves",
-    roles: ["gate_keeper", "reception", "do", "hr", "admin"],
+    roles: ["reception", "do", "hr", "admin"],
   },
   {
     href: "/post-login-book",
     label: "Post Book",
     roles: ["gate_keeper", "reception", "do", "hr", "admin"],
+  }, {
+    href: "/posts",
+    label: "Posts",
+    roles: ["do", "admin"],
   },
   { href: "/facilities", label: "Facilities", roles: ["admin"] },
   { href: "/register", label: "Register", roles: ["hr", "admin"] },
 ];
 
 export default function NavLinks({ counts }: { counts?: NavCounts }) {
+   
+  const router = useRouter()
   const pathname = usePathname();
   const { data: session, status } = useSession();
 
@@ -99,7 +106,8 @@ export default function NavLinks({ counts }: { counts?: NavCounts }) {
     if (href === "/transfers") return transferTotal;
     return 0;
   }
-
+ 
+ 
   return (
     <header className="navbar bg-base-100 border-b border-base-200 px-4 sticky top-0 z-40 print:hidden">
       <div className="navbar-start w-auto shrink-0">
@@ -193,13 +201,18 @@ export default function NavLinks({ counts }: { counts?: NavCounts }) {
         <span className="badge badge-outline badge-sm uppercase font-mono">
           {role.replace("_", " ")}
         </span>
-        <button
-          type="button"
-          onClick={() => signOut({ callbackUrl: "/" })}
-          className="btn btn-xs btn-ghost text-error"
-        >
-          Sign Out
-        </button>
+           <button
+       type="button"
+       onClick={async () => {
+         await signOut({ redirect: false });
+         router.push("/");
+         router.refresh();
+       }}
+       className="btn btn-xs btn-ghost text-error"
+     >
+       Sign Out
+     </button>
+
       </div>
     </header>
   );

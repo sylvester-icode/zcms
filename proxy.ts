@@ -40,6 +40,7 @@ const ROLE_ROUTES: Record<string, string[]> = {
     "/escapes",
     "/leaves",
     "/post-login-book",
+    "/posts"
   ],
   hr: [
     "/dashboard",
@@ -69,6 +70,7 @@ const ROLE_ROUTES: Record<string, string[]> = {
     "/leaves",
     "/post-login-book",
     "/register",
+    "/posts"
   ],
 };
 
@@ -110,5 +112,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico)$).*)"],
 };
