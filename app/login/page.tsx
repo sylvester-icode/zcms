@@ -69,8 +69,8 @@ export default function AuthPage() {
            <Image
     src="/zcs.png"
     alt="Zambia Correctional Service Crest"
-    width={56}
-    height={56}
+    width={120}
+    height={120}
     className="w-full h-full object-contain"
   />
 
