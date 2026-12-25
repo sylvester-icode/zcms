@@ -66,13 +66,20 @@ export default function AuthPage() {
     <>
         <div className="flex flex-col mx-auto h-dvh">
           <form onSubmit={handleLogin} className="m-auto flex flex-col">
-            <Image
-              src="/zcs.png"
-              alt="ZCS Logo"
-              width={120}
-              height={120}
-              className="mx-auto w-65 h-50"
-            />
+            <div className="flex items-center gap-3">
+              <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-primary bg-base-100 shrink-0 flex items-center justify-center p-1">
+                <Image
+                  src="/zcs.png"
+                  alt="Zambia Correctional Service Crest"
+                  width={56}
+                  height={56}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/20 text-primary text-xs font-semibold tracking-wider uppercase">
+                Republic of Zambia • Ministry of Home Affairs and Internal Security
+              </div>
+            </div>
 
             <h1 className="flex justify-center font-bold my-2">LOGIN</h1>
 
