@@ -19,20 +19,25 @@ export async function uploadImageAsset(
       .update(signaturePayload)
       .digest("hex");
 
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("folder", cloudinaryFolder);
-    formData.append("timestamp", String(timestamp));
-    formData.append("api_key", apiKey);
-    formData.append("signature", signature);
+    const arrayBuffer = await file.arrayBuffer();
+    const base64Data = Buffer.from(arrayBuffer).toString("base64");
+    const dataUri = `data:${file.type};base64,${base64Data}`;
 
-    const res = await fetch(
-      `https://cloudinary.com{cloudName}/image/upload`,
-      {
-        method: "POST",
-        body: formData,
-      }
-    );
+    const body = new URLSearchParams();
+    body.append("file", dataUri);
+    body.append("folder", cloudinaryFolder);
+    body.append("timestamp", String(timestamp));
+    body.append("api_key", apiKey);
+    body.append("signature", signature);
+
+    const endpoint = `https://cloudinary.com{cloudName}/image/upload`;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: body.toString(),
+    });
 
     const data = await res.json();
     if (!res.ok || !data.secure_url) {
