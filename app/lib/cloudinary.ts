@@ -6,11 +6,10 @@ export async function uploadImageAsset(
   file: File,
   folder: "inmates" | "officers"
 ): Promise<string> {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
 
-  // 1. If Cloudinary credentials are configured, upload directly to Cloudinary
   if (cloudName && apiKey && apiSecret) {
     const timestamp = Math.floor(Date.now() / 1000);
     const cloudinaryFolder = `zcms/${folder}`;
@@ -43,7 +42,7 @@ export async function uploadImageAsset(
     return data.secure_url as string;
   }
 
-  // 2. Fallback to local public/uploads/<folder> (for self-hosted servers)
+  // Fallback to local public/uploads/<folder> for self-hosted servers
   const ext =
     file.type.split("/")[1] === "jpeg" ? "jpg" : file.type.split("/")[1];
   const filename = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
