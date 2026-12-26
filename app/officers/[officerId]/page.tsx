@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import {
   getAuthorizedOfficerViewer,
@@ -8,8 +9,7 @@ import {
   updateOfficerDeployment,
 } from "@/app/actions/officers";
 import { rankEnum, roleEnum } from "@/db/schema/users";
-
-
+import { ResetPasswordForm } from "./ResetPasswordForm";
 
 type PageProps = {
   params: Promise<{ officerId: string }>;
@@ -43,34 +43,56 @@ export default async function OfficerDetailPage({ params }: PageProps) {
     notFound();
   }
 
+  const officerImageUrl = (officer as { imageUrl?: string | null }).imageUrl;
+
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6">
-      {/* Top Breadcrumb & Header */}
+      {/* Top Breadcrumb & Header with Portrait */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="text-sm breadcrumbs">
-            <ul>
-              <li>
-                <Link href="/officers">Officers Directory</Link>
-              </li>
-              <li>Service No. {officer.servicenumber}</li>
-            </ul>
+        <div className="flex items-center gap-4">
+          <div className="relative w-20 h-24 rounded-xl overflow-hidden bg-base-300 border border-base-300 shrink-0 flex items-center justify-center">
+            {officerImageUrl ? (
+              <Image
+                src={officerImageUrl}
+                alt={`${officer.firstname} ${officer.surname}`}
+                fill
+                unoptimized
+                sizes="80px"
+                className="object-cover"
+              />
+            ) : (
+              <span className="text-xl font-bold opacity-50">
+                {officer.firstname[0]}
+                {officer.surname[0]}
+              </span>
+            )}
           </div>
-          <h1 className="text-2xl font-bold mt-1">
-            {officer.surname}, {officer.firstname}
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 mt-2">
-            <span className="badge badge-primary">
-              {formatLabel(officer.rank)}
-            </span>
-            <span className="badge badge-outline uppercase">
-              {officer.role.replace("_", " ")}
-            </span>
-            <span className="badge badge-ghost">
-              {officer.facilityName
-                ? `${officer.facilityName} (${formatLabel(officer.facilityType)})`
-                : "Unassigned Facility"}
-            </span>
+
+          <div>
+            <div className="text-sm breadcrumbs py-0">
+              <ul>
+                <li>
+                  <Link href="/officers">Officers Directory</Link>
+                </li>
+                <li>Service No. {officer.servicenumber}</li>
+              </ul>
+            </div>
+            <h1 className="text-2xl font-bold mt-1">
+              {officer.surname}, {officer.firstname}
+            </h1>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <span className="badge badge-primary">
+                {formatLabel(officer.rank)}
+              </span>
+              <span className="badge badge-outline uppercase">
+                {officer.role.replace("_", " ")}
+              </span>
+              <span className="badge badge-ghost">
+                {officer.facilityName
+                  ? `${officer.facilityName} (${formatLabel(officer.facilityType)})`
+                  : "Unassigned Facility"}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -83,7 +105,7 @@ export default async function OfficerDetailPage({ params }: PageProps) {
       <div className="card bg-base-100 shadow border border-base-200">
         <div className="card-body">
           <h2 className="card-title text-lg border-b border-base-200 pb-2">
-            Service & Personal Particulars
+            Service &amp; Personal Particulars
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 pt-2 text-sm">
             <div>
@@ -166,152 +188,169 @@ export default async function OfficerDetailPage({ params }: PageProps) {
           </div>
         </div>
       </div>
-
-      {/* HR / Admin Management Actions */}
+            {/* HR / Admin Management Actions */}
       {actor.canEdit && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Update Deployment / Role */}
-          <div className="card bg-base-100 shadow border border-base-200">
-            <div className="card-body">
-              <h2 className="card-title text-base">
-                Deployment & System Role
-              </h2>
-              <form action={updateOfficerDeployment} className="space-y-3">
-                <input type="hidden" name="officerId" value={officer.id} />
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Update Deployment / Role */}
+            <div className="card bg-base-100 shadow border border-base-200">
+              <div className="card-body">
+                <h2 className="card-title text-base">
+                  Deployment &amp; System Role
+                </h2>
+                <form action={updateOfficerDeployment} className="space-y-3">
+                  <input type="hidden" name="officerId" value={officer.id} />
 
-                <div className="form-control">
-                  <label className="label py-1">
-                    <span className="label-text text-xs font-semibold">
-                      Assigned Facility
-                    </span>
-                  </label>
-                  {actor.isHeadquarters ? (
+                  <div className="form-control">
+                    <label className="label py-1">
+                      <span className="label-text text-xs font-semibold">
+                        Assigned Facility
+                      </span>
+                    </label>
+                    {actor.isHeadquarters ? (
+                      <select
+                        name="facility"
+                        defaultValue={officer.facilityId ?? ""}
+                        className="select select-bordered select-sm w-full"
+                      >
+                        <option value="">Unassigned</option>
+                        {allFacilities.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name} ({formatLabel(f.type)})
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <>
+                        <input
+                          type="hidden"
+                          name="facility"
+                          value={officer.facilityId ?? ""}
+                        />
+                        <input
+                          type="text"
+                          disabled
+                          value={officer.facilityName ?? "Current Facility"}
+                          className="input input-bordered input-sm w-full"
+                        />
+                        <span className="text-xs text-base-content/60 mt-1">
+                          Only Headquarters HR/Admin can transfer officers
+                          between facilities.
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="form-control">
+                    <label className="label py-1">
+                      <span className="label-text text-xs font-semibold">
+                        System Role
+                      </span>
+                    </label>
                     <select
-                      name="facility"
-                      defaultValue={officer.facilityId ?? ""}
+                      name="role"
+                      defaultValue={officer.role}
                       className="select select-bordered select-sm w-full"
                     >
-                      <option value="">Unassigned</option>
-                      {allFacilities.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.name} ({formatLabel(f.type)})
+                      {roleEnum.enumValues.map((r) => (
+                        <option key={r} value={r}>
+                          {formatLabel(r)}
                         </option>
                       ))}
                     </select>
-                  ) : (
-                    <>
-                      <input
-                        type="hidden"
-                        name="facility"
-                        value={officer.facilityId ?? ""}
-                      />
-                      <input
-                        type="text"
-                        disabled
-                        value={officer.facilityName ?? "Current Facility"}
-                        className="input input-bordered input-sm w-full"
-                      />
-                      <span className="text-xs text-base-content/60 mt-1">
-                        Only Headquarters HR/Admin can transfer officers between
-                        facilities.
+                  </div>
+
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    Save Deployment
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            {/* Record Promotion */}
+            <div className="card bg-base-100 shadow border border-base-200">
+              <div className="card-body">
+                <h2 className="card-title text-base">Record Promotion</h2>
+                <form action={recordPromotion} className="space-y-3">
+                  <input type="hidden" name="officerId" value={officer.id} />
+
+                  <div className="form-control">
+                    <label className="label py-1">
+                      <span className="label-text text-xs font-semibold">
+                        New Rank
                       </span>
-                    </>
-                  )}
-                </div>
-
-                <div className="form-control">
-                  <label className="label py-1">
-                    <span className="label-text text-xs font-semibold">
-                      System Role
-                    </span>
-                  </label>
-                  <select
-                    name="role"
-                    defaultValue={officer.role}
-                    className="select select-bordered select-sm w-full"
-                  >
-                    {roleEnum.enumValues.map((r) => (
-                      <option key={r} value={r}>
-                        {formatLabel(r)}
+                    </label>
+                    <select
+                      name="rankName"
+                      defaultValue={officer.rank ?? ""}
+                      required
+                      className="select select-bordered select-sm w-full"
+                    >
+                      <option value="" disabled>
+                        Select rank...
                       </option>
-                    ))}
-                  </select>
-                </div>
+                      {rankEnum.enumValues.map((rank) => (
+                        <option key={rank} value={rank}>
+                          {formatLabel(rank)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <button type="submit" className="btn btn-primary btn-sm">
-                  Save Deployment
-                </button>
-              </form>
+                  <div className="form-control">
+                    <label className="label py-1">
+                      <span className="label-text text-xs font-semibold">
+                        Date of Promotion
+                      </span>
+                    </label>
+                    <input
+                      type="date"
+                      name="dateOfPromotion"
+                      required
+                      className="input input-bordered input-sm w-full"
+                    />
+                  </div>
+
+                  <div className="form-control">
+                    <label className="label py-1">
+                      <span className="label-text text-xs font-semibold">
+                        Remarks (Optional)
+                      </span>
+                    </label>
+                    <input
+                      type="text"
+                      name="remarks"
+                      placeholder="e.g. Annual board promotion"
+                      className="input input-bordered input-sm w-full"
+                    />
+                  </div>
+
+                  <button type="submit" className="btn btn-secondary btn-sm">
+                    Record Promotion
+                  </button>
+                </form>
+              </div>
             </div>
           </div>
-          {/* Record Promotion */}
+
+          {/* Account Security & Password Reset */}
           <div className="card bg-base-100 shadow border border-base-200">
-            <div className="card-body">
-              <h2 className="card-title text-base">Record Promotion</h2>
-              <form action={recordPromotion} className="space-y-3">
-                <input type="hidden" name="officerId" value={officer.id} />
-
-                <div className="form-control">
-                  <label className="label py-1">
-                    <span className="label-text text-xs font-semibold">
-                      New Rank
-                    </span>
-                  </label>
-                  <select
-                    name="rankName"
-                    defaultValue={officer.rank ?? ""}
-                    required
-                    className="select select-bordered select-sm w-full"
-                  >
-                    <option value="" disabled>
-                      Select rank...
-                    </option>
-                    {rankEnum.enumValues.map((rank) => (
-                      <option key={rank} value={rank}>
-                        {formatLabel(rank)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="form-control">
-                  <label className="label py-1">
-                    <span className="label-text text-xs font-semibold">
-                      Date of Promotion
-                    </span>
-                  </label>
-                  <input
-                    type="date"
-                    name="dateOfPromotion"
-                    required
-                    className="input input-bordered input-sm w-full"
-                  />
-                </div>
-
-                <div className="form-control">
-                  <label className="label py-1">
-                    <span className="label-text text-xs font-semibold">
-                      Remarks (Optional)
-                    </span>
-                  </label>
-                  <input
-                    type="text"
-                    name="remarks"
-                    placeholder="e.g. Annual board promotion"
-                    className="input input-bordered input-sm w-full"
-                  />
-                </div>
-
-                <button type="submit" className="btn btn-secondary btn-sm">
-                  Record Promotion
-                </button>
-              </form>
+            <div className="card-body space-y-3">
+              <div>
+                <h2 className="card-title text-base text-warning">
+                  Account Security &amp; Password Reset
+                </h2>
+                <p className="text-xs text-base-content/70">
+                  Issue a new temporary password if this officer is locked out
+                  or forgot their credentials.
+                </p>
+              </div>
+              <ResetPasswordForm officerId={officer.id} />
             </div>
           </div>
-        </div>
+        </>
       )}
-
-      {/* Promotions & Education */}
+           {/* Promotions & Education */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="card bg-base-100 shadow border border-base-200">
           <div className="card-body">

@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { users } from "@/db/schema/users";
 
@@ -30,6 +30,8 @@ export type RegisterFieldErrors = Partial<
 >;
 
 export type RegisterState = {
+  success?: boolean;
+  message?: string;
   error?: string;
   fieldErrors?: RegisterFieldErrors;
   user?: {
@@ -50,6 +52,7 @@ export type RegisterState = {
     bankName?: string;
     bankAccountNumber?: string;
     facility?: string;
+    imageUrl?: string;
   };
 };
 
@@ -88,6 +91,7 @@ export async function registerUser(
   const bankAccountNumber = String(formData.get("bankAccountNumber") || "").trim();
   const facilityRaw = String(formData.get("facility") || "");
   const facility = facilityRaw ? Number(facilityRaw) : null;
+  const imageUrl = String(formData.get("imageUrl") || "").trim() || null;
 
   const preservedFields: RegisterState["user"] = {
     firstname,
@@ -107,6 +111,7 @@ export async function registerUser(
     bankName,
     bankAccountNumber,
     facility: facilityRaw,
+    imageUrl: imageUrl ?? undefined,
   };
 
   const fieldErrors: RegisterFieldErrors = {};
@@ -158,7 +163,7 @@ export async function registerUser(
   }
 
   try {
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await bcrypt.hash(password, 12);
 
     await db.insert(users).values({
       firstname,
@@ -180,24 +185,46 @@ export async function registerUser(
       bankName,
       bankAccountNumber,
       facility,
+      imageUrl,
     });
+
+    revalidatePath("/officers");
+    revalidatePath("/dashboard");
+
+    return {
+      success: true,
+      message: `Officer ${firstname} ${surname} (#${servicenumberRaw}) registered successfully!`,
+    };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message.toLowerCase() : "";
+    const pgErr = err as {
+      message?: string;
+      cause?: { detail?: string; constraint?: string; message?: string };
+    };
+    const combined = [
+      pgErr?.message,
+      pgErr?.cause?.message,
+      pgErr?.cause?.detail,
+      pgErr?.cause?.constraint,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
     const dbFieldErrors: RegisterFieldErrors = {};
 
-    if (message.includes("username")) {
+    if (combined.includes("username")) {
       dbFieldErrors.username = "This username is already taken.";
     }
-    if (message.includes("nrc")) {
+    if (combined.includes("nrc")) {
       dbFieldErrors.nrc = "This NRC is already registered.";
     }
-    if (message.includes("servicenumber")) {
+    if (combined.includes("servicenumber")) {
       dbFieldErrors.servicenumber = "This service number is already registered.";
     }
-    if (message.includes("employee_number") || message.includes("employeenumber")) {
+    if (combined.includes("employee_number") || combined.includes("employeenumber")) {
       dbFieldErrors.employeenumber = "This employee number is already registered.";
     }
-    if (message.includes("phone")) {
+    if (combined.includes("phone")) {
       dbFieldErrors.phone = "This phone number is already registered.";
     }
 
@@ -214,6 +241,4 @@ export async function registerUser(
       user: preservedFields,
     };
   }
-
-  redirect("/login");
 }

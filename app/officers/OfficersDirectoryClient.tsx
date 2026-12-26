@@ -25,6 +25,7 @@ export type OfficerRow = {
   facilityId: number | null;
   facilityName: string | null;
   facilityType: string | null;
+  imageUrl : string | null
 };
 
 export type FacilityFilterItem = {
@@ -122,6 +123,8 @@ export default function OfficersDirectoryClient({
         </div>
       </div>
 
+      
+
       <div className="card bg-base-100 shadow-md">
         <div className="card-body">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
@@ -205,9 +208,32 @@ export default function OfficersDirectoryClient({
                         <div className="font-semibold">{o.servicenumber}</div>
                         <div className="opacity-60">Emp: {o.employeenumber}</div>
                       </td>
-                      <td className="font-medium">
-                        {o.surname}, {o.firstname}
-                      </td>
+                             <td className="font-medium">
+  <div className="flex items-center gap-2.5">
+    <div className="avatar">
+      <div className="w-8 h-8 rounded-full bg-base-300 overflow-hidden flex items-center justify-center text-xs font-bold">
+        {o.imageUrl ? (
+          <img
+            src={o.imageUrl}
+            alt={o.surname}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <span>
+            {o.firstname[0]}
+            {o.surname[0]}
+          </span>
+        )}
+      </div>
+    </div>
+    <span>
+      {o.surname}, {o.firstname}
+    </span>
+  </div>
+</td>
+
+
+
                       <td className="text-sm">{formatLabel(o.rank)}</td>
                       <td>
                         <span className="badge badge-outline badge-sm uppercase font-mono">

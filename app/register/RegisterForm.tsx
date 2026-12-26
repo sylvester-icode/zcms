@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -13,8 +14,10 @@ import {
   Building2,
   Landmark,
   AlertCircle,
+  Camera,
 } from "lucide-react";
 import { registerUser, type RegisterState } from "../actions/register";
+import { useNotification } from "@/app/components/NotificationContext";
 
 export type FacilityOption = {
   id: number;
@@ -30,7 +33,7 @@ export type FacilityOption = {
 };
 
 const RANKS = [
-  { value: "trainee", label: "Trainee"},
+  { value: "trainee", label: "Trainee" },
   { value: "warder", label: "Warder" },
   { value: "wardress", label: "Wardress" },
   { value: "Sergeant", label: "Sergeant" },
@@ -41,10 +44,16 @@ const RANKS = [
   { value: "superintendant", label: "Superintendent" },
   { value: "senior_superintendant", label: "Senior Superintendent" },
   { value: "assitant_commissioner", label: "Assistant Commissioner" },
-  { value: "senior_assitant_commissioner", label: "Senior Assistant Commissioner" },
+  {
+    value: "senior_assitant_commissioner",
+    label: "Senior Assistant Commissioner",
+  },
   { value: "deputy_commissioner", label: "Deputy Commissioner" },
   { value: "commissioner", label: "Commissioner" },
-  { value: "deputy_commissioner_general", label: "Deputy Commissioner General" },
+  {
+    value: "deputy_commissioner_general",
+    label: "Deputy Commissioner General",
+  },
   { value: "commissioner_general", label: "Commissioner General" },
 ];
 
@@ -62,14 +71,63 @@ export default function RegisterForm({
 }: {
   facilities?: FacilityOption[];
 }) {
+  const router = useRouter();
+  const { showNotification } = useNotification();
   const initialState: RegisterState = {};
   const [state, formAction, isPending] = useActionState(
     registerUser,
     initialState
   );
 
+  const [imageUrl, setImageUrl] = useState<string>("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
   const saved = state?.user;
   const errors = state?.fieldErrors;
+
+  const previewUrl = imageUrl || saved?.imageUrl || "";
+
+
+
+  useEffect(() => {
+    if (state?.error) {
+      showNotification(state.error, "error");
+    } else if (state?.success && state.message) {
+      showNotification(state.message, "success");
+      router.push("/officers");
+      router.refresh();
+    }
+  }, [state, showNotification, router]);
+
+   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingPhoto(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/upload/officer-photo", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.url) {
+        showNotification(
+          data.error || "Failed to upload officer photo.",
+          "error"
+        );
+      } else {
+        setImageUrl(data.url);
+        showNotification("Officer portrait uploaded.", "success");
+      }
+    } catch {
+      showNotification("Network error uploading photo.", "error");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
 
   return (
     <div className="min-h-screen bg-base-200 flex items-center justify-center p-4">
@@ -81,6 +139,7 @@ export default function RegisterForm({
               alt="ZCS Logo"
               width={90}
               height={90}
+              unoptimized
               className="w-20 h-auto mb-2"
             />
             <h1 className="text-2xl font-bold">Officer Registration</h1>
@@ -102,7 +161,47 @@ export default function RegisterForm({
             noValidate
             className="space-y-6"
           >
-            <div>
+            <input type="hidden" name="imageUrl" value={previewUrl} />
+
+            <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-xl bg-base-200/60 border border-base-300">
+               <div className="relative w-20 h-24 rounded-lg overflow-hidden bg-base-300 border border-base-300 shrink-0 flex items-center justify-center">
+                {previewUrl ? (
+                  <Image
+                    src={previewUrl}
+                    alt="Officer Portrait Preview"
+                    fill
+                    unoptimized
+                    sizes="80px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <Camera className="w-6 h-6 opacity-40" />
+                )}
+              </div>
+
+              <div className="space-y-1 text-center sm:text-left">
+                <label className="text-sm font-semibold block">
+                  Officer Service Portrait (Optional)
+                </label>
+                <p className="text-xs text-base-content/70">
+                  Upload a clear passport/uniform photo (JPG, PNG, or WEBP, max
+                  5MB).
+                </p>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePhotoUpload}
+                  disabled={uploadingPhoto}
+                  className="file-input file-input-bordered file-input-xs max-w-xs mt-1"
+                />
+                {uploadingPhoto && (
+                  <span className="text-xs text-primary ml-2">
+                    Uploading...
+                  </span>
+                )}
+              </div>
+            </div>
+                     <div>
               <h2 className="font-semibold text-base border-b border-base-300 pb-1 mb-3 flex items-center gap-2">
                 <UserRound className="w-4 h-4 text-primary" />
                 Personal Information
@@ -118,7 +217,9 @@ export default function RegisterForm({
                     name="firstname"
                     required
                     defaultValue={saved?.firstname}
-                    className={`input input-bordered w-full ${errors?.firstname ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.firstname ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.firstname} />
                 </div>
@@ -133,7 +234,9 @@ export default function RegisterForm({
                     name="surname"
                     required
                     defaultValue={saved?.surname}
-                    className={`input input-bordered w-full ${errors?.surname ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.surname ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.surname} />
                 </div>
@@ -152,7 +255,9 @@ export default function RegisterForm({
                     placeholder="123456/10/1"
                     required
                     defaultValue={saved?.nrc}
-                    className={`input input-bordered w-full ${errors?.nrc ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.nrc ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.nrc} />
                 </div>
@@ -203,7 +308,9 @@ export default function RegisterForm({
                     name="dateOfBirth"
                     required
                     defaultValue={saved?.dateOfBirth}
-                    className={`input input-bordered w-full ${errors?.dateOfBirth ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.dateOfBirth ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.dateOfBirth} />
                 </div>
@@ -218,7 +325,9 @@ export default function RegisterForm({
                     name="religion"
                     required
                     defaultValue={saved?.religion}
-                    className={`input input-bordered w-full ${errors?.religion ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.religion ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.religion} />
                 </div>
@@ -237,13 +346,15 @@ export default function RegisterForm({
                     placeholder="097..."
                     required
                     defaultValue={saved?.phone}
-                    className={`input input-bordered w-full ${errors?.phone ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.phone ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.phone} />
                 </div>
               </div>
             </div>
-                        <div>
+            <div>
               <h2 className="font-semibold text-base border-b border-base-300 pb-1 mb-3 flex items-center gap-2">
                 <Briefcase className="w-4 h-4 text-primary" />
                 Service &amp; Station Assignment
@@ -259,7 +370,9 @@ export default function RegisterForm({
                     name="servicenumber"
                     required
                     defaultValue={saved?.servicenumber}
-                    className={`input input-bordered w-full ${errors?.servicenumber ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.servicenumber ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.servicenumber} />
                 </div>
@@ -274,7 +387,9 @@ export default function RegisterForm({
                     name="employeenumber"
                     required
                     defaultValue={saved?.employeenumber}
-                    className={`input input-bordered w-full ${errors?.employeenumber ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.employeenumber ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.employeenumber} />
                 </div>
@@ -289,7 +404,9 @@ export default function RegisterForm({
                     name="dateOfEmployment"
                     required
                     defaultValue={saved?.dateOfEmployment}
-                    className={`input input-bordered w-full ${errors?.dateOfEmployment ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.dateOfEmployment ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.dateOfEmployment} />
                 </div>
@@ -374,7 +491,9 @@ export default function RegisterForm({
                     name="bankName"
                     required
                     defaultValue={saved?.bankName}
-                    className={`input input-bordered w-full ${errors?.bankName ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.bankName ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.bankName} />
                 </div>
@@ -390,7 +509,9 @@ export default function RegisterForm({
                     maxLength={30}
                     required
                     defaultValue={saved?.bankAccountNumber}
-                    className={`input input-bordered w-full ${errors?.bankAccountNumber ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.bankAccountNumber ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.bankAccountNumber} />
                 </div>
@@ -407,7 +528,9 @@ export default function RegisterForm({
                     name="username"
                     required
                     defaultValue={saved?.username}
-                    className={`input input-bordered w-full ${errors?.username ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.username ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.username} />
                 </div>
@@ -423,7 +546,9 @@ export default function RegisterForm({
                     type="password"
                     name="password"
                     required
-                    className={`input input-bordered w-full ${errors?.password ? "input-error" : ""}`}
+                    className={`input input-bordered w-full ${
+                      errors?.password ? "input-error" : ""
+                    }`}
                   />
                   <FieldError message={errors?.password} />
                 </div>
@@ -439,7 +564,7 @@ export default function RegisterForm({
               </p>
               <button
                 type="submit"
-                disabled={isPending}
+                disabled={isPending || uploadingPhoto}
                 className="btn btn-primary w-full sm:w-auto"
               >
                 {isPending ? (

@@ -1,5 +1,6 @@
 "use server";
 
+import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { eq, desc, asc, and, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -74,8 +75,6 @@ export async function getOfficers(filters: OfficerFilters = {}) {
 
   const conditions = [];
 
-  // Headquarters sees all facilities (and can filter by facilityId).
-  // Non-headquarters facilities see ONLY their own facility's officers.
   if (actor.isHeadquarters) {
     if (filters.facilityId) {
       conditions.push(eq(users.facility, filters.facilityId));
@@ -116,6 +115,7 @@ export async function getOfficers(filters: OfficerFilters = {}) {
       phone: users.phone,
       rank: users.rank,
       role: users.role,
+      imageUrl: users.imageUrl,
       dateOfEmployment: users.dateOfEmployment,
       facilityId: users.facility,
       facilityName: facilities.name,
@@ -149,6 +149,7 @@ export async function getOfficerById(officerId: number) {
       phone: users.phone,
       rank: users.rank,
       role: users.role,
+      imageUrl: users.imageUrl,
       bankName: users.bankName,
       bankAccountNumber: users.bankAccountNumber,
       facilityId: users.facility,
@@ -162,7 +163,6 @@ export async function getOfficerById(officerId: number) {
 
   if (!officer) return null;
 
-  // Enforce facility boundary for non-headquarters users
   if (!actor.isHeadquarters && officer.facilityId !== actor.facilityId) {
     return null;
   }
@@ -239,7 +239,6 @@ export async function recordPromotion(formData: FormData) {
 
   if (!officerId || !rankName || !dateOfPromotion) return;
 
-  // Non-HQ HR can only promote officers in their own facility
   if (!actor.isHeadquarters) {
     const [target] = await db
       .select({ facility: users.facility })
@@ -285,7 +284,6 @@ export async function updateOfficerDeployment(formData: FormData) {
 
     if (!existing) return;
 
-    // Non-HQ HR can only modify officers currently in their facility and cannot transfer them out
     if (!actor.isHeadquarters) {
       if (existing.facility !== actor.facilityId) return;
       if (newFacilityId !== actor.facilityId) return;
@@ -317,3 +315,71 @@ export async function updateOfficerDeployment(formData: FormData) {
   revalidatePath("/officers");
   revalidatePath("/facilities");
 }
+
+export type ResetPasswordResult = {
+  success: boolean;
+  message: string;
+} | null;
+
+export async function resetOfficerPassword(
+  _prevState: ResetPasswordResult,
+  formData: FormData
+): Promise<ResetPasswordResult> {
+  const actor = await getAuthorizedOfficerEditor();
+  if (!actor) {
+    return {
+      success: false,
+      message: "Only HR or Admin officers can reset passwords.",
+    };
+  }
+
+  const targetOfficerId = Number(formData.get("officerId"));
+  const newPassword = String(formData.get("newPassword") || "").trim();
+  const confirmPassword = String(formData.get("confirmPassword") || "").trim();
+
+  if (!targetOfficerId || newPassword.length < 8) {
+    return {
+      success: false,
+      message: "New password must be at least 8 characters long.",
+    };
+  }
+
+  if (newPassword !== confirmPassword) {
+    return {
+      success: false,
+      message: "Passwords do not match.",
+    };
+  }
+
+  const [target] = await db
+    .select({ id: users.id, facilityId: users.facility, name: users.name })
+    .from(users)
+    .where(eq(users.id, targetOfficerId))
+    .limit(1);
+
+  if (!target) {
+    return { success: false, message: "Officer record not found." };
+  }
+
+  if (!actor.isHeadquarters && target.facilityId !== actor.facilityId) {
+    return {
+      success: false,
+      message: "You can only reset passwords for officers at your facility.",
+    };
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+
+  await db
+    .update(users)
+    .set({ passwordHash })
+    .where(eq(users.id, targetOfficerId));
+
+  revalidatePath(`/officers/${targetOfficerId}`);
+  return {
+    success: true,
+    message: `Password reset successfully for ${target.name}.`,
+  };
+}
+
+

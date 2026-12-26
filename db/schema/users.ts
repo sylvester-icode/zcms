@@ -102,7 +102,7 @@ export const users = pgTable('users', {
 
   bankName: text('bank_name').notNull(),
   bankAccountNumber: varchar('bank_account_number', { length: 30 }).notNull(),
-
+  imageUrl: text('image_url'),
   // Foreign key pointing to facilities.id
   facility: integer('facility').references(() => facilities.id, {
     onDelete: 'set null',

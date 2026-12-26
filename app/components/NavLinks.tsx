@@ -65,7 +65,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     href: "/attendance",
     label: "Attendance",
-    roles: ["gate_keeper", "do", "hr", "admin"],
+    roles: ["do", "hr", "admin"],
   },
   {
     href: "/leaves",
