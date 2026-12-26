@@ -30,7 +30,7 @@ export async function uploadImageAsset(
     body.append("api_key", apiKey);
     body.append("signature", signature);
 
-    const endpoint = `https://cloudinary.com{cloudName}/image/upload`;
+    const endpoint = ["https://cloudinary.com", cloudName, "image/upload"].join("/");
     const res = await fetch(endpoint, {
       method: "POST",
       headers: {
